@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PJC Windows 11 Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #0067c0;
+      --accent-hover: #005fb8;
+      --glass-bg: rgba(243, 243, 243, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.45);
+      --win-bg: rgba(249, 249, 249, 0.92);
+      --win-surface: #ffffff;
+      --win-text: #1a1a1a;
+      --win-muted: #5c5c5c;
+      --win-line: rgba(0, 0, 0, 0.08);
+      --taskbar-bg: rgba(243, 243, 243, 0.72);
+    }
+
+    .dark {
+      --glass-bg: rgba(32, 32, 32, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --win-bg: rgba(32, 32, 32, 0.92);
+      --win-surface: #2b2b2b;
+      --win-text: #f3f3f3;
+      --win-muted: #b0b0b0;
+      --win-line: rgba(255, 255, 255, 0.09);
+      --taskbar-bg: rgba(28, 28, 28, 0.76);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: 'Noto Sans Thai', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    input, textarea, [contenteditable="true"] {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: var(--win-text);
+    }
+
+    /* Glassmorphism */
+    .acrylic {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(140%);
+      -webkit-backdrop-filter: blur(24px) saturate(140%);
+      border: 1px solid var(--glass-border);
+    }
+    .no-blur .acrylic {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: var(--win-surface) !important;
+    }
+
+    .taskbar-acrylic {
+      background: var(--taskbar-bg);
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border-top: 1px solid var(--glass-border);
+    }
+
+    /* Windows 11 Boot Spinner */
+    .win-spinner {
+      position: relative;
+      width: 44px;
+      height: 44px;
+    }
+    .win-spinner span {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transform: rotate(225deg);
+      animation: winOrbit 4.5s infinite;
+    }
+    .win-spinner span::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fff;
+      left: 50%;
+      top: 0;
+      margin-left: -3px;
+    }
+    .win-spinner span:nth-child(2) { animation-delay: 200ms; }
+    .win-spinner span:nth-child(3) { animation-delay: 400ms; }
+    .win-spinner span:nth-child(4) { animation-delay: 600ms; }
+    .win-spinner span:nth-child(5) { animation-delay: 800ms; }
+
+    @keyframes winOrbit {
+      0% { transform: rotate(225deg); opacity: 1; animation-timing-function: ease-out; }
+      7% { transform: rotate(345deg); animation-timing-function: linear; }
+      30% { transform: rotate(455deg); animation-timing-function: ease-in-out; }
+      39% { transform: rotate(690deg); animation-timing-function: linear; }
+      70% { transform: rotate(815deg); opacity: 1; animation-timing-function: ease-out; }
+      75% { transform: rotate(945deg); animation-timing-function: ease-out; }
+      76%, 100% { transform: rotate(945deg); opacity: 0; }
+    }
+
+    @keyframes pjcGlow {
+      0%, 100% { text-shadow: 0 0 18px rgba(56, 189, 248, 0.7), 0 0 42px rgba(59, 130, 246, 0.45); transform: scale(1); }
+      50% { text-shadow: 0 0 28px rgba(125, 211, 252, 0.95), 0 0 65px rgba(99, 102, 241, 0.7); transform: scale(1.03); }
+    }
+    .pjc-logo-anim {
+      animation: pjcGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes windowOpen {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .win-animate {
+      animation: windowOpen 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    /* Window */
+    .os-window {
+      position: absolute;
+      background: var(--win-bg);
+      color: var(--win-text);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 300px;
+      min-height: 220px;
+    }
+    .os-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: calc(100% - 48px) !important;
+      border-radius: 0 !important;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.35); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.55); }
+
+    /* Desktop Icons */
+    .desktop-icon {
+      width: 82px;
+      padding: 6px 4px;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: inherit;
+      transition: background 0.12s;
+    }
+    .desktop-icon:hover { background: rgba(255, 255, 255, 0.16); }
+    .desktop-icon.selected { background: rgba(0, 103, 192, 0.38); outline: 1px solid rgba(255,255,255,0.4); }
+    .desktop-icon span {
+      font-size: 11.5px;
+      line-height: 1.25;
+      color: #fff;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      word-break: break-word;
+    }
+
+    /* Taskbar buttons */
+    .tb-btn {
+      width: 40px;
+      height: 38px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 0.12s, transform 0.1s;
+    }
+    .tb-btn:hover { background: rgba(128, 128, 128, 0.18); }
+    .tb-btn:active { transform: scale(0.92); }
+    .tb-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      width: 14px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+    .tb-btn.open:not(.active)::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      width: 6px;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(128, 128, 128, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="relative w-full h-full overflow-hidden">
+
+    <!-- ================= 1. OOBE SETUP SCREEN ================= -->
+    <div id="oobe-screen" class="hidden fixed inset-0 z-[9000] flex items-center justify-center p-4"
+         style="background: radial-gradient(circle at 20% 20%, #dbeafe 0%, #eff6ff 45%, #e0e7ff 100%);">
+      <div class="w-full max-w-2xl bg-white/90 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/80 overflow-hidden flex flex-col md:flex-row">
+        <!-- Left visual -->
+        <div class="md:w-2/5 bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 p-6 md:p-8 text-white flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center mb-5 shadow-inner">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="2" y="2" width="9.2" height="9.2" rx="1.2"/>
+                <rect x="12.8" y="2" width="9.2" height="9.2" rx="1.2"/>
+                <rect x="2" y="12.8" width="9.2" height="9.2" rx="1.2"/>
+                <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="1.2"/>
+              </svg>
+            </div>
+            <h1 class="text-2xl font-bold leading-snug">ยินดีต้อนรับสู่<br/>Windows 11</h1>
+            <p class="text-blue-100 text-sm mt-2">PJC Edition — ตั้งค่าเครื่องของคุณให้พร้อมก่อนเริ่มใช้งานจริง</p>
+          </div>
+          <div class="mt-8 text-xs text-blue-100/80">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-300"></span>
+              ภาษา: ไทย (ประเทศไทย)
+            </div>
+            <div>ขับเคลื่อนโดย PJC Studio</div>
+          </div>
+        </div>
+
+        <!-- Right form -->
+        <div class="md:w-3/5 p-6 md:p-8 text-slate-800 flex flex-col gap-4">
+          <h2 class="text-lg font-semibold text-slate-900">ตั้งค่าเริ่มต้น (OOBE)</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้ใช้ (User Name)</label>
+              <input id="oobe-username" type="text" value="PJC Gamer" placeholder="เช่น Somchai"
+                     class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อคอมพิวเตอร์</label>
+              <input id="oobe-pcname" type="text" value="PJC-WIN11-PC" placeholder="DESKTOP-XXX"
+                     class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ภูมิภาค / ภาษา</label>
+            <select id="oobe-region" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+              <option value="ไทย (ประเทศไทย)">ไทย (ประเทศไทย)</option>
+              <option value="ไทย (อังกฤษคีย์บอร์ด)">ไทย (คีย์บอร์ด US/TH)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">ธีมเริ่มต้น</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-oobe-theme="light" class="oobe-theme-btn p-2.5 rounded-lg border-2 border-blue-600 bg-blue-50 text-left transition">
+                <div class="h-6 rounded bg-gradient-to-r from-sky-200 to-blue-300 mb-1.5 border border-slate-200"></div>
+                <div class="text-xs font-semibold text-slate-800">โหมดสว่าง (Light)</div>
+              </button>
+              <button type="button" data-oobe-theme="dark" class="oobe-theme-btn p-2.5 rounded-lg border-2 border-slate-200 bg-white text-left transition">
+                <div class="h-6 rounded bg-gradient-to-r from-slate-800 to-slate-950 mb-1.5 border border-slate-700"></div>
+                <div class="text-xs font-semibold text-slate-800">โหมดมืด (Dark)</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">เลือกพื้นหลังเดสก์ท็อป (Wallpaper)</label>
+            <div id="oobe-wallpapers" class="grid grid-cols-4 gap-2"></div>
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button id="oobe-finish-btn" type="button"
+                    class="px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-md shadow-blue-500/30 transition active:scale-95">
+              เสร็จสิ้นและรีสตาร์ท →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 2. BOOT / RESTART SCREEN ================= -->
+    <div id="boot-screen" class="hidden fixed inset-0 z-[9500] bg-black text-white flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+      <div id="boot-stage-restart" class="hidden flex-col items-center gap-6 text-center">
+        <div class="win-spinner"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="text-xl font-light tracking-wide">กำลังรีสตาร์ท...</div>
+      </div>
+
+      <div id="boot-stage-pjc" class="hidden flex-col items-center gap-6 text-center">
+        <div class="relative flex items-center justify-center">
+          <div class="w-28 h-28 rounded-3xl bg-gradient-to-br from-sky-500/20 to-indigo-600/20 border border-sky-400/40 flex items-center justify-center shadow-[0_0_60px_rgba(56,189,248,0.35)]">
+            <span class="text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-white to-indigo-300 pjc-logo-anim">PJC</span>
+          </div>
+        </div>
+        <div class="text-sm uppercase tracking-[0.35em] text-sky-300/80">PJC Interactive Studio</div>
+        <div class="win-spinner mt-2"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div id="boot-stage-game" class="hidden flex-col items-center gap-5 text-center w-full max-w-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/40">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="white">
+              <rect x="2" y="2" width="9.2" height="9.2" rx="1.2"/>
+              <rect x="12.8" y="2" width="9.2" height="9.2" rx="1.2"/>
+              <rect x="2" y="12.8" width="9.2" height="9.2" rx="1.2"/>
+              <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="1.2"/>
+            </svg>
+          </div>
+          <div class="text-left">
+            <div class="text-xl font-bold tracking-tight">PJC Windows 11</div>
+            <div class="text-xs text-sky-300 tracking-widest uppercase">Simulator</div>
+          </div>
+        </div>
+        <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden mt-2">
+          <div id="boot-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 rounded-full transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <div id="boot-status-text" class="text-xs text-white/60">กำลังเตรียมระบบ...</div>
+      </div>
+    </div>
+
+    <!-- ================= 3. LOCK SCREEN ================= -->
+    <div id="lock-screen" class="hidden fixed inset-0 z-[8500] flex flex-col items-center justify-between py-14 px-6 text-white bg-cover bg-center transition-all duration-500">
+      <div class="absolute inset-0 bg-black/25 backdrop-blur-[2px]"></div>
+      <div class="relative z-10 text-center mt-6 drop-shadow-lg">
+        <div id="lock-time" class="text-7xl md:text-8xl font-semibold tracking-tight leading-none">20:52</div>
+        <div id="lock-date" class="text-lg md:text-xl font-light mt-2">วันพุธที่ 23 ธันวาคม 2569</div>
+      </div>
+      <div class="relative z-10 flex flex-col items-center gap-3">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-2xl font-bold shadow-xl border-2 border-white/60" id="lock-avatar">P</div>
+        <div id="lock-username" class="text-lg font-medium drop-shadow">PJC Gamer</div>
+        <button id="unlock-btn" type="button"
+                class="mt-1 px-7 py-2.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/40 text-sm font-medium transition active:scale-95 shadow-lg">
+          คลิกเพื่อเข้าสู่ระบบ
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= 4. DESKTOP ================= -->
+    <div id="desktop" class="relative w-full h-full bg-cover bg-center overflow-hidden">
+      <!-- Desktop Icons Grid -->
+      <div id="desktop-icons" class="absolute top-3 left-3 bottom-14 flex flex-col flex-wrap gap-1.5 content-start z-10"></div>
+
+      <!-- Windows Layer -->
+      <div id="windows-layer" class="absolute inset-0 pointer-events-none z-20"></div>
+
+      <!-- Desktop Context Menu -->
+      <div id="context-menu" class="hidden fixed z-[5000] w-56 acrylic rounded-xl shadow-2xl py-1.5 text-sm">
+        <button data-ctx="refresh" class="w-full px-3.5 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10 flex items-center gap-2.5">🔄 รีเฟรช (Refresh)</button>
+        <button data-ctx="new-folder" class="w-full px-3.5 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10 flex items-center gap-2.5">📁 สร้างโฟลเดอร์ใหม่</button>
+        <div class="my-1 border-t border-black/10 dark:border-white/10"></div>
+        <button data-ctx="wallpaper" class="w-full px-3.5 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10 flex items-center gap-2.5">🖼️ เปลี่ยนพื้นหลัง</button>
+        <button data-ctx="cursor" class="w-full px-3.5 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10 flex items-center gap-2.5">🖱️ แต่งเมาส์ (เมาส์.com)</button>
+        <button data-ctx="settings" class="w-full px-3.5 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10 flex items-center gap-2.5">⚙️ ตั้งค่า (Settings)</button>
+      </div>
+
+      <!-- Start Menu -->
+      <div id="start-menu" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 w-[94vw] max-w-[540px] acrylic rounded-2xl shadow-2xl z-[4500] overflow-hidden win-animate">
+        <div class="p-5 pb-3">
+          <div class="relative mb-4">
+            <input id="start-search-input" type="text" placeholder="พิมพ์ค้นหาแอป, เกม หรือเว็บไซต์..."
+                   class="w-full pl-9 pr-4 py-2 rounded-full bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/15 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <span class="absolute left-3 top-2.5 text-sm opacity-60">🔍</span>
+          </div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold opacity-80">ปักหมุด (Pinned)</span>
+            <button id="start-all-apps-btn" class="text-[11px] px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 hover:bg-black/10">แอปทั้งหมด ›</button>
+          </div>
+          <div id="start-pinned-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+
+          <div class="mt-4 pt-3 border-t border-black/10 dark:border-white/10">
+            <div class="text-xs font-semibold opacity-80 mb-2">แนะนำ (Recommended)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openBrowserUrl('เมาส์.com'); toggleStartMenu(false);" class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-left">
+                <span class="text-xl">🖱️</span>
+                <div class="truncate">
+                  <div class="text-xs font-medium">เมาส์.com</div>
+                  <div class="text-[10px] opacity-60">เปลี่ยนเคอร์เซอร์เมาส์สุดเท่</div>
+                </div>
+              </button>
+              <button onclick="openApp('store'); toggleStartMenu(false);" class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-left">
+                <span class="text-xl">🛍️</span>
+                <div class="truncate">
+                  <div class="text-xs font-medium">ร้านค้าเกม PJC</div>
+                  <div class="text-[10px] opacity-60">โหลดเกมลงเดสก์ท็อป</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3 bg-black/5 dark:bg-black/25 border-t border-black/10 dark:border-white/10 flex items-center justify-between relative">
+          <div class="flex items-center gap-2.5">
+            <div id="start-avatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xs font-bold flex items-center justify-center">P</div>
+            <span id="start-username" class="text-xs font-medium">PJC Gamer</span>
+          </div>
+          <div class="relative">
+            <button id="power-btn" type="button" class="w-9 h-9 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center" title="เปิด/ปิดเครื่อง">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg>
+            </button>
+            <div id="power-menu" class="hidden absolute bottom-11 right-0 w-44 acrylic rounded-xl shadow-2xl py-1.5 text-xs">
+              <button data-power="sleep" class="w-full px-3 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10">🌙 พักหน้าจอ (Sleep)</button>
+              <button data-power="restart" class="w-full px-3 py-2 text-left hover:bg-black/10 dark:hover:bg-white/10">🔄 รีสตาร์ท (PJC Boot)</button>
+              <button data-power="shutdown" class="w-full px-3 py-2 text-left hover:bg-red-500/20 text-red-500 font-medium">⏻ ปิดเครื่อง (Shut down)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Taskbar -->
+      <div id="taskbar" class="fixed bottom-0 left-0 right-0 h-12 taskbar-acrylic z-[4000] flex items-center justify-between px-3">
+        <!-- Left spacer / weather badge -->
+        <div class="hidden md:flex items-center gap-2 text-xs opacity-80 w-40">
+          <span>🌤️</span>
+          <span>29°C ขอนแก่น</span>
+        </div>
+
+        <!-- Center pinned icons -->
+        <div class="flex items-center gap-1 mx-auto">
+          <button id="start-btn" class="tb-btn" title="Start">
+            <svg width="22" height="22" viewBox="0 0 24 24">
+              <rect x="2" y="2" width="9.2" height="9.2" rx="1.2" fill="#0078d4"/>
+              <rect x="12.8" y="2" width="9.2" height="9.2" rx="1.2" fill="#1890ff"/>
+              <rect x="2" y="12.8" width="9.2" height="9.2" rx="1.2" fill="#005a9e"/>
+              <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="1.2" fill="#0078d4"/>
+            </svg>
+          </button>
+          <div id="taskbar-apps" class="flex items-center gap-1"></div>
+        </div>
+
+        <!-- Right System Tray -->
+        <div class="flex items-center gap-1.5 text-xs">
+          <button id="sound-toggle-btn" class="px-2 py-1.5 rounded hover:bg-black/10 dark:hover:bg-white/10" title="เปิด/ปิดเสียงระบบ">🔊</button>
+          <span class="hidden sm:inline opacity-80" title="Wi-Fi เชื่อมต่อแล้ว">📶</span>
+          <span class="hidden sm:inline opacity-80" title="แบตเตอรี่ 98%">🔋</span>
+          <div class="text-right px-2 py-1 rounded hover:bg-black/10 dark:hover:bg-white/10 leading-tight cursor-default">
+            <div id="tray-time" class="font-medium text-[11px]">20:52</div>
+            <div id="tray-date" class="text-[10px] opacity-75">23/12/2569</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast-container" class="fixed bottom-16 right-4 z-[6000] flex flex-col gap-2 pointer-events-none"></div>
+
+      <!-- Shutdown Overlay -->
+      <div id="shutdown-overlay" class="hidden fixed inset-0 z-[9999] bg-black text-white flex flex-col items-center justify-center gap-4">
+        <div class="text-2xl font-light">ปิดเครื่องแล้ว</div>
+        <button id="power-on-btn" class="px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-sm font-medium transition">
+          ⏻ กดเปิดเครื่องใหม่
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       1. STATE, WALLPAPERS, CURSORS & AUDIO
+    ============================================================ */
+    const WALLPAPERS = [
+      { id: 'bloom-blue', name: 'Win11 น้ำเงิน', css: 'radial-gradient(circle at 50% 40%, #60a5fa 0%, #2563eb 42%, #1e1b4b 100%)' },
+      { id: 'bloom-dark', name: 'Win11 มืด', css: 'radial-gradient(circle at 50% 50%, #3b82f6 0%, #1e3a8a 38%, #020617 100%)' },
+      { id: 'sunset', name: 'ยามเย็น', css: 'linear-gradient(135deg, #0f172a 0%, #7c3aed 45%, #ec4899 78%, #fb923c 100%)' },
+      { id: 'aurora', name: 'ออโรร่า', css: 'radial-gradient(circle at 20% 20%, #34d399 0%, #0ea5e9 45%, #1e293b 100%)' },
+    ];
+
+    const CURSORS = [
+      { id: 'default', name: 'มาตรฐาน Windows 11', desc: 'สีขาวขอบดำคมชัด', css: 'default', color: '#ffffff' },
+      { id: 'black', name: 'คลาสสิกสีดำ', desc: 'เรียบหรู สไตล์ดั้งเดิม', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="SIZE" height="SIZE" viewBox="0 0 24 24"><path d="M4 2 L4 20 L8.8 15.6 L12.5 22 L15 20.6 L11.4 14.3 L18 14.3 Z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>` },
+      { id: 'rgb', name: 'เกมมิ่ง RGB เรืองแสง', desc: 'นีออนฟ้า-ชมพูสุดเท่', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="SIZE" height="SIZE" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00f2fe"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ff2e93"/></linearGradient></defs><path d="M4 2 L4 20 L8.8 15.6 L12.5 22 L15 20.6 L11.4 14.3 L18 14.3 Z" fill="url(#g)" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>` },
+      { id: 'gold', name: 'ทองคำพรีเมียม (Gold)', desc: 'หรูหรา โดดเด่นทุกการคลิก', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="SIZE" height="SIZE" viewBox="0 0 24 24"><defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#eab308"/><stop offset="100%" stop-color="#a16207"/></linearGradient></defs><path d="M4 2 L4 20 L8.8 15.6 L12.5 22 L15 20.6 L11.4 14.3 L18 14.3 Z" fill="url(#gd)" stroke="#451a03" stroke-width="1.4" stroke-linejoin="round"/></svg>` },
+      { id: 'crosshair', name: 'เป้าเล็ง FPS', desc: 'สำหรับสายยิง Aim Trainer', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="SIZE" height="SIZE" viewBox="0 0 28 28"><circle cx="14" cy="14" r="9" fill="none" stroke="#22c55e" stroke-width="2"/><line x1="14" y1="2" x2="14" y2="9" stroke="#22c55e" stroke-width="2"/><line x1="14" y1="19" x2="14" y2="26" stroke="#22c55e" stroke-width="2"/><line x1="2" y1="14" x2="9" y2="14" stroke="#22c55e" stroke-width="2"/><line x1="19" y1="14" x2="26" y2="14" stroke="#22c55e" stroke-width="2"/><circle cx="14" cy="14" r="2" fill="#ef4444"/></svg>`, hot: true },
+      { id: 'magic', name: 'ไม้กายสิทธิ์เวทมนตร์', desc: 'ดาวทองประกายวิบวับ', svg: `<svg xmlns="http://www.w3.org/2000/svg" width="SIZE" height="SIZE" viewBox="0 0 24 24"><path d="M12 2 L14.4 8.2 L21 8.8 L16 13.2 L17.6 19.8 L12 16.2 L6.4 19.8 L8 13.2 L3 8.8 L9.6 8.2 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/></svg>` },
+    ];
+
+    const STORE_APPS = [
+      { id: 'snake', name: 'เกมงู (Snake)', icon: '🐍', cat: 'เกม', desc: 'เกมงูคลาสสิกเก็บแต้มสุดเพลิน' },
+      { id: 'xo', name: 'เกม XO (Tic-Tac-Toe)', icon: '❌', cat: 'เกม', desc: 'เล่นกับเพื่อนหรือแข่งกับ AI' },
+      { id: 'aim', name: 'คลิกทำแต้ม (Aim Trainer)', icon: '🎯', cat: 'เกม', desc: 'ฝึกความแม่นยำและความเร็วเมาส์' },
+      { id: 'guess', name: 'ทายตัวเลข (1-100)', icon: '🔢', cat: 'เกม', desc: 'ทายเลขปริศนาให้ถูกในรอบน้อยที่สุด' },
+      { id: 'paint', name: 'Paint วาดรูป', icon: '🎨', cat: 'สร้างสรรค์', desc: 'กระดานวาดรูปบน Canvas พร้อมเลือกสี' },
+    ];
+
+    const DEFAULT_STATE = {
+      setupDone: false,
+      userName: 'PJC Gamer',
+      pcName: 'PJC-WIN11-PC',
+      region: 'ไทย (ประเทศไทย)',
+      theme: 'dark',
+      accent: '#0067c0',
+      wallpaper: WALLPAPERS[1].css,
+      cursorId: 'default',
+      cursorSize: 28,
+      transparency: true,
+      soundEnabled: true,
+      installedApps: ['paint'],
+      notes: [
+        { id: 'n1', name: 'ยินดีต้อนรับ.txt', content: 'ยินดีต้อนรับสู่ PJC Windows 11 Simulator!\nลองเปิดเบราว์เซอร์ Goo แล้วพิมพ์ เมาส์.com เพื่อเปลี่ยนเคอร์เซอร์เมาส์ได้เลย!' }
+      ],
+      folders: ['เอกสารงาน'],
+      fbPosts: [
+        { id: 1, user: 'PJC Studio Official', time: '2 นาทีที่แล้ว', text: 'เปิดตัว PJC Windows 11 Simulator แล้ว! อย่าลืมแวะไปลองเปลี่ยนเคอร์เซอร์เมาส์ที่ เมาส์.com นะครับ 🚀', likes: 128, liked: false },
+        { id: 2, user: 'สายเกมเมอร์ไทย', time: '18 นาทีที่แล้ว', text: 'โหลดเกมงูกับ Aim Trainer จากร้านค้าลงเดสก์ท็อปแล้ว สนุกมากกก!', likes: 54, liked: false },
+      ]
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('pjc_win11_state_v1');
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem('pjc_win11_state_v1', JSON.stringify(state)); } catch {}
+    }
+
+    // Simple Web Audio Synth
+    let audioCtx = null;
+    function playSound(type = 'click') {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'click') {
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.04);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start(now); osc.stop(now + 0.05);
+        } else if (type === 'boot') {
+          [261.63, 329.63, 392.00, 523.25].forEach((f, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + i * 0.12);
+            g.gain.setValueAtTime(0.001, now + i * 0.12);
+            g.gain.linearRampToValueAtTime(0.06, now + i * 0.12 + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.9);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(now + i * 0.12); o.stop(now + i * 0.12 + 0.95);
+          });
+        } else if (type === 'notify') {
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1174, now + 0.07);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now); osc.stop(now + 0.23);
+        }
+      } catch {}
+    }
+
+    function applyThemeAndPrefs() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+      document.documentElement.classList.toggle('no-blur', !state.transparency);
+      document.documentElement.style.setProperty('--accent', state.accent);
+
+      const desktop = document.getElementById('desktop');
+      const lock = document.getElementById('lock-screen');
+      const bgStyle = state.wallpaper.startsWith('http') ? `url('${state.wallpaper}')` : state.wallpaper;
+      desktop.style.backgroundImage = bgStyle;
+      lock.style.backgroundImage = bgStyle;
+
+      document.getElementById('lock-username').textContent = state.userName;
+      document.getElementById('start-username').textContent = state.userName;
+      const initial = (state.userName || 'P').charAt(0).toUpperCase();
+      document.getElementById('lock-avatar').textContent = initial;
+      document.getElementById('start-avatar').textContent = initial;
+      document.getElementById('sound-toggle-btn').textContent = state.soundEnabled ? '🔊' : '🔇';
+
+      applyCursor(state.cursorId, state.cursorSize);
+    }
+
+    function applyCursor(cursorId, size = 28) {
+      state.cursorId = cursorId;
+      state.cursorSize = size;
+      const c = CURSORS.find(x => x.id === cursorId) || CURSORS[0];
+      if (!c.svg) {
+        document.body.style.cursor = 'default';
+      } else {
+        const svgStr = c.svg.replaceAll('SIZE', size);
+        const encoded = encodeURIComponent(svgStr);
+        const hx = c.hot ? Math.round(size / 2) : 2;
+        const hy = c.hot ? Math.round(size / 2) : 2;
+        document.body.style.cursor = `url("data:image/svg+xml,${encoded}") ${hx} ${hy}, auto`;
+      }
+      saveState();
+    }
+
+    function showToast(msg, icon = 'ℹ️') {
+      playSound('notify');
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'acrylic px-4 py-2.5 rounded-xl shadow-xl text-xs flex items-center gap-2.5 win-animate pointer-events-auto';
+      el.innerHTML = `<span class="text-base">${icon}</span><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    /* ============================================================
+       2. CLOCK
+    ============================================================ */
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const d = now.getDate();
+      const m = now.getMonth() + 1;
+      const y = now.getFullYear() + 543;
+      const thDays = ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
+      const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+      document.getElementById('tray-time').textContent = `${hh}:${mm}`;
+      document.getElementById('tray-date').textContent = `${d}/${m}/${y}`;
+      document.getElementById('lock-time').textContent = `${hh}:${mm}`;
+      document.getElementById('lock-date').textContent = `${thDays[now.getDay()]}ที่ ${d} ${thMonths[now.getMonth()]} ${y}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    /* ============================================================
+       3. OOBE & CUSTOM BOOT SEQUENCE (PJC -> GAME LOGO -> LOCK)
+    ============================================================ */
+    function initOOBE() {
+      const screen = document.getElementById('oobe-screen');
+      const wpWrap = document.getElementById('oobe-wallpapers');
+      let selectedTheme = state.theme;
+      let selectedWp = state.wallpaper;
+
+      wpWrap.innerHTML = WALLPAPERS.map((w, i) => `
+        <button type="button" data-wp="${i}" class="oobe-wp-btn h-12 rounded-lg border-2 ${i === 1 ? 'border-blue-600' : 'border-transparent'} shadow-sm transition"
+                style="background: ${w.css}" title="${w.name}"></button>
+      `).join('');
+
+      document.querySelectorAll('.oobe-theme-btn').forEach(btn => {
+        btn.onclick = () => {
+          selectedTheme = btn.dataset.oobeTheme;
+          document.querySelectorAll('.oobe-theme-btn').forEach(b => {
+            b.classList.toggle('border-blue-600', b === btn);
+            b.classList.toggle('bg-blue-50', b === btn);
+            b.classList.toggle('border-slate-200', b !== btn);
+          });
+        };
+      });
+
+      document.querySelectorAll('.oobe-wp-btn').forEach(btn => {
+        btn.onclick = () => {
+          selectedWp = WALLPAPERS[Number(btn.dataset.wp)].css;
+          document.querySelectorAll('.oobe-wp-btn').forEach(b => b.classList.toggle('border-blue-600', b === btn));
+        };
+      });
+
+      document.getElementById('oobe-finish-btn').onclick = () => {
+        state.userName = document.getElementById('oobe-username').value.trim() || 'PJC Gamer';
+        state.pcName = document.getElementById('oobe-pcname').value.trim() || 'PJC-WIN11-PC';
+        state.region = document.getElementById('oobe-region').value;
+        state.theme = selectedTheme;
+        state.wallpaper = selectedWp;
+        state.setupDone = true;
+        saveState();
+        applyThemeAndPrefs();
+        screen.classList.add('hidden');
+        playBootSequence(true);
+      };
+    }
+
+    function playBootSequence(withRestart = false) {
+      const boot = document.getElementById('boot-screen');
+      const sRestart = document.getElementById('boot-stage-restart');
+      const sPjc = document.getElementById('boot-stage-pjc');
+      const sGame = document.getElementById('boot-stage-game');
+      const pBar = document.getElementById('boot-progress-bar');
+      const pText = document.getElementById('boot-status-text');
+
+      [sRestart, sPjc, sGame].forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
+      boot.classList.remove('hidden');
+      boot.style.opacity = '1';
+
+      const showStage = (el) => {
+        [sRestart, sPjc, sGame].forEach(x => { x.classList.add('hidden'); x.classList.remove('flex'); });
+        el.classList.remove('hidden'); el.classList.add('flex');
+      };
+
+      const startPjc = () => {
+        showStage(sPjc);
+        setTimeout(() => {
+          showStage(sGame);
+          let p = 0;
+          const msgs = ['กำลังโหลดเคอร์เนล...', 'กำลังเตรียมหน้าจอเดสก์ท็อป...', 'กำลังเชื่อมต่อบริการ Goo...', 'พร้อมใช้งานแล้ว!'];
+          const timer = setInterval(() => {
+            p += 8;
+            if (p > 100) p = 100;
+            pBar.style.width = p + '%';
+            pText.textContent = msgs[Math.min(3, Math.floor(p / 28))];
+            if (p >= 100) {
+              clearInterval(timer);
+              setTimeout(() => {
+                boot.style.opacity = '0';
+                setTimeout(() => {
+                  boot.classList.add('hidden');
+                  document.getElementById('lock-screen').classList.remove('hidden');
+                  playSound('boot');
+                }, 450);
+              }, 250);
+            }
+          }, 95);
+        }, 2000);
+      };
+
+      if (withRestart) {
+        showStage(sRestart);
+        setTimeout(startPjc, 1400);
+      } else {
+        startPjc();
+      }
+    }
+
+    document.getElementById('unlock-btn').onclick = () => {
+      playSound('click');
+      document.getElementById('lock-screen').classList.add('hidden');
+      showToast(`ยินดีต้อนรับกลับ, ${state.userName}!`, '👋');
+    };
+
+    /* ============================================================
+       4. APP REGISTRY & DESKTOP / TASKBAR
+    ============================================================ */
+    const APPS = {
+      browser: { title: 'Goo Browser', icon: '🌐', w: 900, h: 580, pinned: true },
+      explorer: { title: 'File Explorer', icon: '📁', w: 720, h: 480, pinned: true },
+      settings: { title: 'การตั้งค่า (Settings)', icon: '⚙️', w: 760, h: 520, pinned: true },
+      store: { title: 'ร้านค้าแอป & เกม', icon: '🛍️', w: 760, h: 520, pinned: true },
+      notepad: { title: 'Notepad', icon: '📝', w: 560, h: 400, pinned: true },
+      calc: { title: 'เครื่องคิดเลข', icon: '🧮', w: 320, h: 440, pinned: true },
+      terminal: { title: 'Terminal (CMD)', icon: '💻', w: 640, h: 400, pinned: true },
+      taskmgr: { title: 'Task Manager', icon: '📊', w: 580, h: 420, pinned: false },
+      paint: { title: 'Paint วาดรูป', icon: '🎨', w: 700, h: 480, pinned: false },
+      snake: { title: 'เกมงู (Snake)', icon: '🐍', w: 420, h: 480, pinned: false },
+      xo: { title: 'เกม XO', icon: '❌', w: 360, h: 430, pinned: false },
+      aim: { title: 'Aim Trainer', icon: '🎯', w: 580, h: 440, pinned: false },
+      guess: { title: 'ทายตัวเลข', icon: '🔢', w: 360, h: 360, pinned: false },
+    };
+
+    function renderDesktopIcons() {
+      const container = document.getElementById('desktop-icons');
+      const base = ['browser', 'explorer', 'store', 'settings', 'terminal'];
+      const all = [...new Set([...base, ...state.installedApps])];
+
+      container.innerHTML = all.map(id => {
+        const a = APPS[id];
+        if (!a) return '';
+        return `
+          <div class="desktop-icon" ondblclick="openApp('${id}')" onclick="selectIcon(this)">
+            <div class="text-3xl drop-shadow">${a.icon}</div>
+            <span>${a.title}</span>
+          </div>`;
+      }).join('') + `
+        <div class="desktop-icon" ondblclick="openBrowserUrl('เมาส์.com')" onclick="selectIcon(this)">
+          <div class="text-3xl drop-shadow">🖱️</div>
+          <span>เมาส์.com</span>
+        </div>` +
+        state.folders.map(f => `
+          <div class="desktop-icon" ondblclick="openApp('explorer')" onclick="selectIcon(this)">
+            <div class="text-3xl drop-shadow">📁</div>
+            <span>${f}</span>
+          </div>`).join('');
+    }
+
+    function selectIcon(el) {
+      document.querySelectorAll('.desktop-icon').forEach(i => i.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    function renderTaskbar() {
+      const wrap = document.getElementById('taskbar-apps');
+      const pinnedIds = Object.keys(APPS).filter(k => APPS[k].pinned);
+      const openIds = openWindows.map(w => w.appId);
+      const display = [...new Set([...pinnedIds, ...openIds])];
+
+      wrap.innerHTML = display.map(id => {
+        const a = APPS[id];
+        const win = openWindows.find(w => w.appId === id);
+        const isActive = win && win.id === activeWindowId && !win.minimized;
+        return `
+          <button class="tb-btn ${isActive ? 'active' : (win ? 'open' : '')}" title="${a.title}" onclick="handleTaskbarClick('${id}')">
+            <span class="text-xl">${a.icon}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderStartMenu() {
+      const grid = document.getElementById('start-pinned-grid');
+      const ids = [...new Set([...Object.keys(APPS).filter(k => APPS[k].pinned), ...state.installedApps])];
+      grid.innerHTML = ids.map(id => {
+        const a = APPS[id];
+        return `
+          <button onclick="openApp('${id}'); toggleStartMenu(false);" class="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition">
+            <span class="text-2xl">${a.icon}</span>
+            <span class="text-[11px] truncate w-full text-center">${a.title.split(' ')[0]}</span>
+          </button>`;
+      }).join('');
+    }
+
+    /* ============================================================
+       5. WINDOW MANAGER
+    ============================================================ */
+    let openWindows = [];
+    let activeWindowId = null;
+    let zCounter = 100;
+    let winSeq = 1;
+
+    function openApp(appId, opts = {}) {
+      playSound('click');
+      const def = APPS[appId];
+      if (!def) return;
+
+      // Single instance check for certain apps
+      if (['settings', 'taskmgr', 'store'].includes(appId)) {
+        const existing = openWindows.find(w => w.appId === appId);
+        if (existing) {
+          existing.minimized = false;
+          existing.el.classList.remove('hidden');
+          focusWindow(existing.id);
+          return;
+        }
+      }
+
+      const id = 'win-' + (winSeq++);
+      const offset = (openWindows.length % 6) * 28;
+      const w = Math.min(def.w, window.innerWidth - 20);
+      const h = Math.min(def.h, window.innerHeight - 70);
+      const left = Math.max(10, Math.min(window.innerWidth - w - 10, 70 + offset));
+      const top = Math.max(10, Math.min(window.innerHeight - h - 58, 34 + offset));
+
+      const el = document.createElement('div');
+      el.className = 'os-window win-animate pointer-events-auto';
+      el.id = id;
+      el.style.width = w + 'px';
+      el.style.height = h + 'px';
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+      el.style.zIndex = ++zCounter;
+
+      el.innerHTML = `
+        <div class="titlebar h-9 px-3 flex items-center justify-between border-b border-black/10 dark:border-white/10 shrink-0 cursor-move" data-drag="${id}">
+          <div class="flex items-center gap-2 text-xs font-medium truncate">
+            <span>${def.icon}</span>
+            <span class="truncate">${opts.title || def.title}</span>
+          </div>
+          <div class="flex items-center gap-0.5">
+            <button class="w-8 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-xs" onclick="minimizeWindow('${id}')">─</button>
+            <button class="w-8 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-xs" onclick="maximizeWindow('${id}')">□</button>
+            <button class="w-8 h-7 rounded hover:bg-red-500 hover:text-white flex items-center justify-center text-xs" onclick="closeWindow('${id}')">✕</button>
+          </div>
+        </div>
+        <div class="win-body flex-1 overflow-auto relative"></div>
+      `;
+
+      document.getElementById('windows-layer').appendChild(el);
+      const winObj = { id, appId, el, minimized: false, maximized: false };
+      openWindows.push(winObj);
+
+      el.addEventListener('mousedown', () => focusWindow(id));
+      enableDrag(el.querySelector('.titlebar'), el);
+
+      mountApp(appId, el.querySelector('.win-body'), winObj, opts);
+      focusWindow(id);
+      renderTaskbar();
+      return winObj;
+    }
+
+    function focusWindow(id) {
+      activeWindowId = id;
+      const w = openWindows.find(x => x.id === id);
+      if (w) w.el.style.zIndex = ++zCounter;
+      renderTaskbar();
+    }
+    function minimizeWindow(id) {
+      const w = openWindows.find(x => x.id === id);
+      if (!w) return;
+      w.minimized = true;
+      w.el.classList.add('hidden');
+      if (activeWindowId === id) activeWindowId = null;
+      renderTaskbar();
+    }
+    function maximizeWindow(id) {
+      const w = openWindows.find(x => x.id === id);
+      if (!w) return;
+      w.maximized = !w.maximized;
+      w.el.classList.toggle('maximized', w.maximized);
+      focusWindow(id);
+    }
+    function closeWindow(id) {
+      const idx = openWindows.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      if (openWindows[idx].cleanup) openWindows[idx].cleanup();
+      openWindows[idx].el.remove();
+      openWindows.splice(idx, 1);
+      if (activeWindowId === id) activeWindowId = openWindows.at(-1)?.id || null;
+      renderTaskbar();
+    }
+    function handleTaskbarClick(appId) {
+      const w = openWindows.find(x => x.appId === appId);
+      if (!w) { openApp(appId); return; }
+      if (w.minimized) { w.minimized = false; w.el.classList.remove('hidden'); focusWindow(w.id); }
+      else if (activeWindowId === w.id) { minimizeWindow(w.id); }
+      else { focusWindow(w.id); }
+    }
+
+    function enableDrag(handle, winEl) {
+      let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      handle.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button') || winEl.classList.contains('maximized')) return;
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        ox = winEl.offsetLeft; oy = winEl.offsetTop;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        winEl.style.left = Math.max(-winEl.offsetWidth + 100, Math.min(window.innerWidth - 60, ox + (e.clientX - sx))) + 'px';
+        winEl.style.top = Math.max(0, Math.min(window.innerHeight - 80, oy + (e.clientY - sy))) + 'px';
+      });
+      window.addEventListener('mouseup', () => dragging = false);
+    }
+
+    /* ============================================================
+       6. APP MOUNTING
+    ============================================================ */
+    function mountApp(appId, body, winObj, opts) {
+      switch (appId) {
+        case 'browser': mountBrowser(body, opts.url || 'goo://home'); break;
+        case 'explorer': mountExplorer(body); break;
+        case 'settings': mountSettings(body); break;
+        case 'store': mountStore(body); break;
+        case 'notepad': mountNotepad(body, opts.note); break;
+        case 'calc': mountCalc(body); break;
+        case 'terminal': mountTerminal(body); break;
+        case 'taskmgr': mountTaskMgr(body, winObj); break;
+        case 'paint': mountPaint(body); break;
+        case 'snake': mountSnake(body, winObj); break;
+        case 'xo': mountXO(body); break;
+        case 'aim': mountAim(body, winObj); break;
+        case 'guess': mountGuess(body); break;
+      }
+    }
+
+    function openBrowserUrl(url) {
+      openApp('browser', { url });
+    }
+
+    /* ---------------- GOO BROWSER (with เมาส์.com, YouTube, Facebook, Roblox, Steam, Wiki, TikTok) ---------------- */
+    function mountBrowser(body, startUrl) {
+      let history = [startUrl];
+      let hIdx = 0;
+
+      body.innerHTML = `
+        <div class="flex flex-col h-full bg-white dark:bg-[#1f1f1f] text-slate-900 dark:text-slate-100">
+          <!-- Toolbar -->
+          <div class="flex items-center gap-1.5 px-2.5 py-2 bg-slate-100 dark:bg-[#2b2b2b] border-b border-black/10 dark:border-white/10">
+            <button class="b-back w-7 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10" title="ย้อนกลับ">←</button>
+            <button class="b-fwd w-7 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10" title="ไปข้างหน้า">→</button>
+            <button class="b-rel w-7 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10" title="รีเฟรช">↻</button>
+            <button class="b-home w-7 h-7 rounded hover:bg-black/10 dark:hover:bg-white/10" title="หน้าแรก Goo">🏠</button>
+            <input type="text" class="b-url flex-1 px-3 py-1 rounded-full bg-white dark:bg-[#1a1a1a] border border-black/15 dark:border-white/15 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="พิมพ์ URL เช่น เมาส์.com, youtube.com, roblox.com" />
+            <button class="b-go px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">ไป</button>
+          </div>
+          <!-- Bookmarks -->
+          <div class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 dark:bg-[#252525] border-b border-black/10 dark:border-white/10 text-[11px] overflow-x-auto whitespace-nowrap">
+            <button data-nav="goo://home" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">🔍 Goo</button>
+            <button data-nav="เมาส์.com" class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-sky-300 font-semibold hover:bg-blue-500/25">🖱️ เมาส์.com</button>
+            <button data-nav="youtube.com" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">▶️ YouTube</button>
+            <button data-nav="facebook.com" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">📘 Facebook</button>
+            <button data-nav="roblox.com" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">🟥 Roblox</button>
+            <button data-nav="steam.com" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">🎮 Steam</button>
+            <button data-nav="wikipedia.org" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">📚 Wikipedia</button>
+            <button data-nav="tiktok.com" class="px-2 py-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10">🎵 TikTok</button>
+          </div>
+          <div class="b-view flex-1 overflow-auto"></div>
+        </div>
+      `;
+
+      const urlInput = body.querySelector('.b-url');
+      const view = body.querySelector('.b-view');
+
+      function navigate(raw, push = true) {
+        const u = (raw || 'goo://home').trim();
+        const low = u.toLowerCase();
+        urlInput.value = u;
+        if (push) {
+          history = history.slice(0, hIdx + 1);
+          history.push(u);
+          hIdx = history.length - 1;
+        }
+
+        if (low === 'goo://home' || low === 'goo.com' || low === 'goo') {
+          renderGooHome(view, navigate);
+        } else if (low.includes('เมาส์.com') || low.includes('เมาส์') || low.includes('mouse.com')) {
+          renderMouseSite(view);
+        } else if (low.includes('youtube.com') || low.includes('yotube.com')) {
+          renderYouTube(view);
+        } else if (low.includes('facebook.com')) {
+          renderFacebook(view);
+        } else if (low.includes('roblox.com')) {
+          renderRoblox(view);
+        } else if (low.includes('steam.com')) {
+          renderSteam(view);
+        } else if (low.includes('wikipedia.org') || low.includes('wiki')) {
+          renderWiki(view);
+        } else if (low.includes('tiktok.com')) {
+          renderTikTok(view);
+        } else {
+          renderGooSearch(view, u, navigate);
+        }
+      }
+
+      body.querySelector('.b-back').onclick = () => { if (hIdx > 0) { hIdx--; navigate(history[hIdx], false); } };
+      body.querySelector('.b-fwd').onclick = () => { if (hIdx < history.length - 1) { hIdx++; navigate(history[hIdx], false); } };
+      body.querySelector('.b-rel').onclick = () => navigate(history[hIdx], false);
+      body.querySelector('.b-home').onclick = () => navigate('goo://home');
+      body.querySelector('.b-go').onclick = () => navigate(urlInput.value);
+      urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') navigate(urlInput.value); });
+      body.querySelectorAll('[data-nav]').forEach(btn => btn.onclick = () => navigate(btn.dataset.nav));
+
+      navigate(startUrl, false);
+    }
+
+    function renderGooHome(view, nav) {
+      view.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center p-6 text-center">
+          <div class="text-6xl font-extrabold tracking-tight mb-6 select-none">
+            <span class="text-blue-500">G</span><span class="text-red-500">o</span><span class="text-amber-400">o</span>
+          </div>
+          <div class="w-full max-w-md flex items-center gap-2 bg-white dark:bg-[#2b2b2b] border border-black/15 dark:border-white/15 rounded-full px-4 py-2.5 shadow-sm">
+            <span class="opacity-60">🔍</span>
+            <input id="goo-q" type="text" placeholder="ค้นหา Goo หรือพิมพ์ เมาส์.com" class="flex-1 bg-transparent text-sm focus:outline-none" />
+            <button id="goo-go" class="px-4 py-1 rounded-full bg-blue-600 text-white text-xs font-medium">ค้นหา</button>
+          </div>
+          <div class="mt-6 flex flex-wrap justify-center gap-3 text-xs">
+            <button data-q="เมาส์.com" class="px-3.5 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-sky-300 font-medium">🖱️ เมาส์.com (เปลี่ยนเคอร์เซอร์)</button>
+            <button data-q="youtube.com" class="px-3.5 py-2 rounded-xl bg-black/5 dark:bg-white/10 hover:bg-black/10">▶️ YouTube</button>
+            <button data-q="roblox.com" class="px-3.5 py-2 rounded-xl bg-black/5 dark:bg-white/10 hover:bg-black/10">🟥 Roblox</button>
+            <button data-q="steam.com" class="px-3.5 py-2 rounded-xl bg-black/5 dark:bg-white/10 hover:bg-black/10">🎮 Steam</button>
+          </div>
+        </div>
+      `;
+      const q = view.querySelector('#goo-q');
+      const go = () => nav(q.value.trim() || 'เมาส์.com');
+      view.querySelector('#goo-go').onclick = go;
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      view.querySelectorAll('[data-q]').forEach(b => b.onclick = () => nav(b.dataset.q));
+    }
+
+    function renderGooSearch(view, query, nav) {
+      view.innerHTML = `
+        <div class="p-6 max-w-2xl mx-auto">
+          <div class="text-xs opacity-60 mb-4">ผลการค้นหาจาก Goo สำหรับ "<strong>${query}</strong>"</div>
+          <div class="space-y-4">
+            <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 hover:shadow cursor-pointer" data-open="เมาส์.com">
+              <div class="text-xs text-emerald-600 dark:text-emerald-400">https://เมาส์.com</div>
+              <div class="text-base font-semibold text-blue-600 dark:text-sky-400">เมาส์.com — ศูนย์รวมเคอร์เซอร์เมาส์สวยๆ เปลี่ยนได้จริง!</div>
+              <p class="text-xs opacity-75 mt-1">เลือกเมาส์ RGB, เมาส์ทองคำ, เป้าเล็ง FPS, ไม้กายสิทธิ์ และปรับขนาดเคอร์เซอร์ได้ทันที</p>
+            </div>
+            <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 hover:shadow cursor-pointer" data-open="roblox.com">
+              <div class="text-xs text-emerald-600 dark:text-emerald-400">https://roblox.com</div>
+              <div class="text-base font-semibold text-blue-600 dark:text-sky-400">Roblox — เล่นเกมและโหลดเกมลงเครื่อง</div>
+              <p class="text-xs opacity-75 mt-1">รวมเกมยอดฮิตและมินิเกมให้ดาวน์โหลดลงเดสก์ท็อปได้จริง</p>
+            </div>
+          </div>
+        </div>
+      `;
+      view.querySelectorAll('[data-open]').forEach(el => el.onclick = () => nav(el.dataset.open));
+    }
+
+    function renderMouseSite(view) {
+      view.innerHTML = `
+        <div class="p-6 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white min-h-full">
+          <div class="max-w-3xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">🖱️ เมาส์.com</h1>
+                <p class="text-xs text-sky-300 mt-1">คลิกเลือกเคอร์เซอร์ด้านล่าง เพื่อเปลี่ยนเมาส์จริงทั่วทั้งหน้าจอทันที!</p>
+              </div>
+              <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl text-xs">
+                <span>ขนาด:</span>
+                <input id="cursor-size-range" type="range" min="20" max="48" value="${state.cursorSize}" class="w-24 accent-sky-400" />
+                <span id="cursor-size-val">${state.cursorSize}px</span>
+              </div>
+            </div>
+            <div id="cursor-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5"></div>
+          </div>
+        </div>
+      `;
+      const grid = view.querySelector('#cursor-grid');
+      const renderGrid = () => {
+        grid.innerHTML = CURSORS.map(c => {
+          const active = state.cursorId === c.id;
+          const preview = c.svg ? c.svg.replaceAll('SIZE', '44') : `<svg width="44" height="44" viewBox="0 0 24 24"><path d="M4 2 L4 20 L8.8 15.6 L12.5 22 L15 20.6 L11.4 14.3 L18 14.3 Z" fill="#fff" stroke="#111" stroke-width="1.5"/></svg>`;
+          return `
+            <button data-cid="${c.id}" class="p-4 rounded-2xl border-2 text-left transition ${active ? 'border-sky-400 bg-sky-500/20 shadow-lg shadow-sky-500/20' : 'border-white/15 bg-white/5 hover:bg-white/10'}">
+              <div class="h-14 flex items-center justify-center mb-2">${preview}</div>
+              <div class="text-sm font-semibold">${c.name}</div>
+              <div class="text-[11px] text-white/65 mt-0.5">${c.desc}</div>
+              <div class="mt-2.5 text-[11px] font-medium ${active ? 'text-sky-300' : 'text-white/50'}">${active ? '✓ กำลังใช้งาน' : 'คลิกเพื่อใช้'}</div>
+            </button>`;
+        }).join('');
+        grid.querySelectorAll('[data-cid]').forEach(btn => {
+          btn.onclick = () => {
+            playSound('click');
+            applyCursor(btn.dataset.cid, state.cursorSize);
+            renderGrid();
+            showToast('เปลี่ยนเคอร์เซอร์เมาส์เรียบร้อย!', '🖱️');
+          };
+        });
+      };
+      renderGrid();
+      const range = view.querySelector('#cursor-size-range');
+      range.oninput = () => {
+        const s = Number(range.value);
+        view.querySelector('#cursor-size-val').textContent = s + 'px';
+        applyCursor(state.cursorId, s);
+      };
+    }
+
+    function renderYouTube(view) {
+      const vids = [
+        { title: 'รีวิว PJC Windows 11 Simulator สุดล้ำ!', ch: 'PJC Channel', views: '124K ครั้ง', bg: 'from-rose-600 to-orange-500' },
+        { title: 'วิธีเปลี่ยนเคอร์เซอร์เมาส์ในเว็บ เมาส์.com', ch: 'IT ไทยง่ายนิดเดียว', views: '89K ครั้ง', bg: 'from-blue-600 to-cyan-500' },
+        { title: 'เล่นเกมงูให้ได้ 100 แต้ม! เทคนิคสายโปร', ch: 'GamerTH', views: '52K ครั้ง', bg: 'from-emerald-600 to-teal-500' },
+        { title: 'สร้าง OS จำลองด้วย HTML ไฟล์เดียว', ch: 'Dev Thai', views: '31K ครั้ง', bg: 'from-violet-600 to-fuchsia-500' },
+      ];
+      view.innerHTML = `
+        <div class="p-4">
+          <div class="flex items-center gap-2 mb-4">
+            <span class="px-2 py-0.5 rounded bg-red-600 text-white font-bold text-xs">▶</span>
+            <span class="font-bold text-base">YouTube</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${vids.map((v, i) => `
+              <div class="rounded-xl overflow-hidden border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 cursor-pointer hover:shadow-md transition" onclick="showToast('กำลังเล่นวิดีโอ: ${v.title}', '▶️')">
+                <div class="h-32 bg-gradient-to-br ${v.bg} flex items-center justify-center text-white text-4xl">▶</div>
+                <div class="p-3">
+                  <div class="text-sm font-semibold">${v.title}</div>
+                  <div class="text-[11px] opacity-70 mt-1">${v.ch} • ดู ${v.views}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderFacebook(view) {
+      const render = () => {
+        view.innerHTML = `
+          <div class="p-4 max-w-xl mx-auto space-y-4">
+            <div class="font-bold text-blue-600 text-xl">facebook</div>
+            <div class="p-3 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 flex gap-2">
+              <input id="fb-input" type="text" placeholder="คุณกำลังคิดอะไรอยู่, ${state.userName}?" class="flex-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#1f1f1f] text-xs border border-black/10 focus:outline-none" />
+              <button id="fb-post-btn" class="px-4 py-1.5 rounded-full bg-blue-600 text-white text-xs font-medium">โพสต์</button>
+            </div>
+            <div class="space-y-3">
+              ${state.fbPosts.map(p => `
+                <div class="p-3.5 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#2a2a2a]">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <div class="text-xs font-bold">${p.user}</div>
+                    <div class="text-[10px] opacity-60">${p.time}</div>
+                  </div>
+                  <p class="text-xs leading-relaxed">${p.text}</p>
+                  <div class="mt-2.5 pt-2 border-t border-black/10 dark:border-white/10 flex gap-4 text-xs">
+                    <button data-like="${p.id}" class="${p.liked ? 'text-blue-500 font-semibold' : 'opacity-75'} hover:opacity-100">👍 ถูกใจ (${p.likes})</button>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>`;
+        view.querySelector('#fb-post-btn').onclick = () => {
+          const t = view.querySelector('#fb-input').value.trim();
+          if (!t) return;
+          state.fbPosts.unshift({ id: Date.now(), user: state.userName, time: 'เมื่อสักครู่', text: t, likes: 1, liked: true });
+          saveState(); render();
+        };
+        view.querySelectorAll('[data-like]').forEach(btn => {
+          btn.onclick = () => {
+            const p = state.fbPosts.find(x => x.id === Number(btn.dataset.like));
+            if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; saveState(); render(); }
+          };
+        });
+      };
+      render();
+    }
+
+    function renderRoblox(view) {
+      view.innerHTML = `
+        <div class="p-5">
+          <h2 class="text-xl font-black tracking-tight mb-1">ROBLOX</h2>
+          <p class="text-xs opacity-70 mb-4">เลือกเล่นมินิเกมหรือกดติดตั้งลงเดสก์ท็อปได้ทันที</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            ${STORE_APPS.filter(a => a.cat === 'เกม').map(g => `
+              <div class="p-3 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 flex flex-col items-center text-center gap-2">
+                <div class="text-4xl">${g.icon}</div>
+                <div class="text-xs font-semibold">${g.name}</div>
+                <button onclick="installAndOpen('${g.id}')" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium">▶ เล่นเลย</button>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderSteam(view) {
+      view.innerHTML = `
+        <div class="p-5 bg-[#1b2838] text-white min-h-full">
+          <h2 class="text-xl font-bold tracking-wider mb-1">🎮 STEAM</h2>
+          <p class="text-xs text-sky-200/80 mb-4">ร้านค้าเกมพีซีจำลอง — โหลดฟรีลงเดสก์ท็อป PJC Windows 11</p>
+          <div class="space-y-3">
+            ${STORE_APPS.map(a => `
+              <div class="p-3.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="text-3xl">${a.icon}</span>
+                  <div>
+                    <div class="text-sm font-semibold">${a.name}</div>
+                    <div class="text-[11px] text-white/65">${a.desc}</div>
+                  </div>
+                </div>
+                <button onclick="installAndOpen('${a.id}')" class="px-4 py-1.5 rounded bg-lime-600 hover:bg-lime-500 text-white text-xs font-semibold shrink-0">เล่น / ติดตั้ง</button>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderWiki(view) {
+      view.innerHTML = `
+        <div class="p-6 max-w-2xl mx-auto space-y-4">
+          <h1 class="text-2xl font-serif font-bold border-b pb-2 border-black/15 dark:border-white/15">Wikipedia — สารานุกรมเสรี</h1>
+          <div>
+            <h2 class="text-base font-bold text-blue-600 dark:text-sky-400">Windows 11</h2>
+            <p class="text-xs leading-relaxed mt-1 opacity-85">Windows 11 คือระบบปฏิบัติการหลักของ Microsoft ที่โดดเด่นด้วยเมนู Start จัดกึ่งกลาง หน้าต่างมุมโค้งมน และเอฟเฟกต์กระจกฝ้า (Mica/Acrylic) ซึ่งเวอร์ชันนี้ถูกจำลองและพัฒนาพิเศษโดยค่าย PJC</p>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-blue-600 dark:text-sky-400">ค่ายเกม PJC</h2>
+            <p class="text-xs leading-relaxed mt-1 opacity-85">PJC Interactive Studio ผู้พัฒนาเว็บแอปพลิเคชันจำลองระบบปฏิบัติการ PJC Windows 11 Simulator พร้อมระบบเบราว์เซอร์ Goo และร้านค้าเคอร์เซอร์ เมาส์.com</p>
+          </div>
+        </div>`;
+    }
+
+    function renderTikTok(view) {
+      view.innerHTML = `
+        <div class="h-full bg-black text-white flex flex-col items-center justify-center p-6 text-center gap-4">
+          <div class="w-60 h-80 rounded-2xl bg-gradient-to-br from-fuchsia-600 via-purple-700 to-cyan-500 flex flex-col items-center justify-center p-4 shadow-2xl">
+            <div class="text-5xl mb-3">🎵</div>
+            <div class="font-bold text-sm">#PJCWin11</div>
+            <p class="text-xs mt-1 text-white/90">ลองเข้าเว็บ เมาส์.com เปลี่ยนเมาส์ RGB แล้วมาเล่นเกมงูกัน! 🔥</p>
+          </div>
+          <div class="text-xs text-white/60">กดถูกใจ ❤️ 42.8K • ความคิดเห็น 1.2K</div>
+        </div>`;
+    }
+
+    function installAndOpen(appId) {
+      if (!state.installedApps.includes(appId)) {
+        state.installedApps.push(appId);
+        saveState();
+        renderDesktopIcons();
+        renderStartMenu();
+        showToast(`ติดตั้ง ${APPS[appId].title} ลงบนเดสก์ท็อปแล้ว!`, '✅');
+      }
+      openApp(appId);
+    }
+
+    /* ---------------- APP STORE / GAME DOWNLOADER ---------------- */
+    function mountStore(body) {
+      const render = () => {
+        body.innerHTML = `
+          <div class="p-5">
+            <h2 class="text-lg font-bold mb-1">🛍️ ร้านค้าแอป & โหลดเกม PJC</h2>
+            <p class="text-xs opacity-70 mb-4">กดดาวน์โหลดเพื่อติดตั้งเป็นไอคอนจริงบนหน้า Desktop</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${STORE_APPS.map(a => {
+                const installed = state.installedApps.includes(a.id);
+                return `
+                  <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 flex flex-col gap-2">
+                    <div class="flex items-center gap-3">
+                      <span class="text-3xl">${a.icon}</span>
+                      <div>
+                        <div class="text-sm font-semibold">${a.name}</div>
+                        <div class="text-[11px] opacity-70">${a.desc}</div>
+                      </div>
+                    </div>
+                    <div class="h-1.5 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden hidden" id="dl-bar-${a.id}">
+                      <div class="h-full bg-blue-500 transition-all duration-100" style="width:0%"></div>
+                    </div>
+                    <button data-dl="${a.id}" class="mt-1 py-1.5 rounded-lg text-xs font-medium ${installed ? 'bg-emerald-600 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}">
+                      ${installed ? '▶ เปิดใช้งาน' : '⬇ ดาวน์โหลดและติดตั้ง'}
+                    </button>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+
+        body.querySelectorAll('[data-dl]').forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.dl;
+            if (state.installedApps.includes(id)) { openApp(id); return; }
+            btn.disabled = true;
+            const barWrap = body.querySelector('#dl-bar-' + id);
+            const bar = barWrap.firstElementChild;
+            barWrap.classList.remove('hidden');
+            let p = 0;
+            const t = setInterval(() => {
+              p += 15;
+              bar.style.width = Math.min(100, p) + '%';
+              btn.textContent = `กำลังดาวน์โหลด ${Math.min(100, p)}%`;
+              if (p >= 100) {
+                clearInterval(t);
+                state.installedApps.push(id);
+                saveState();
+                renderDesktopIcons();
+                renderStartMenu();
+                showToast(`ติดตั้ง ${APPS[id].title} เสร็จสมบูรณ์!`, '✅');
+                render();
+              }
+            }, 120);
+          };
+        });
+      };
+      render();
+    }
+
+    /* ---------------- SETTINGS ---------------- */
+    function mountSettings(body) {
+      const render = () => {
+        body.innerHTML = `
+          <div class="p-5 space-y-5 text-sm">
+            <div>
+              <h2 class="text-lg font-bold">⚙️ การตั้งค่าระบบ</h2>
+              <p class="text-xs opacity-70">ปรับแต่ง Windows 11 ของคุณ (${state.pcName})</p>
+            </div>
+
+            <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 space-y-3">
+              <div class="font-semibold text-xs">ธีมและสีเน้น</div>
+              <div class="flex flex-wrap gap-2">
+                <button data-theme="light" class="px-4 py-1.5 rounded-lg text-xs border ${state.theme === 'light' ? 'bg-blue-600 text-white border-blue-600' : 'border-black/15'}">☀️ โหมดสว่าง</button>
+                <button data-theme="dark" class="px-4 py-1.5 rounded-lg text-xs border ${state.theme === 'dark' ? 'bg-blue-600 text-white border-blue-600' : 'border-white/20'}">🌙 โหมดมืด</button>
+                <button id="toggle-blur" class="px-4 py-1.5 rounded-lg text-xs border border-black/15 dark:border-white/20">
+                  กระจกฝ้า: ${state.transparency ? 'เปิด' : 'ปิด'}
+                </button>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <span class="text-xs opacity-75">สีเน้น (Accent):</span>
+                ${['#0067c0', '#7c3aed', '#059669', '#e11d48', '#d97706'].map(c => `
+                  <button data-acc="${c}" class="w-6 h-6 rounded-full border-2 ${state.accent === c ? 'border-white scale-110' : 'border-transparent'}" style="background:${c}"></button>`).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 space-y-3">
+              <div class="font-semibold text-xs">พื้นหลังเดสก์ท็อป (Wallpaper)</div>
+              <div class="grid grid-cols-4 gap-2">
+                ${WALLPAPERS.map((w, i) => `
+                  <button data-wp="${i}" class="h-12 rounded-lg border-2 border-white/20 hover:border-blue-500 transition" style="background:${w.css}" title="${w.name}"></button>`).join('')}
+              </div>
+              <button onclick="openBrowserUrl('เมาส์.com')" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs">🖱️ เปิด เมาส์.com เพื่อเปลี่ยนเคอร์เซอร์</button>
+            </div>
+
+            <div class="p-4 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 space-y-3">
+              <div class="font-semibold text-xs">บัญชีผู้ใช้ & ระบบ</div>
+              <div class="flex gap-2">
+                <input id="set-username" type="text" value="${state.userName}" class="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1f1f1f] border border-black/15 dark:border-white/15 text-xs" />
+                <button id="save-username" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs">บันทึกชื่อ</button>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button id="btn-restart-pjc" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs">🔄 รีสตาร์ทโชว์โลโก้ PJC</button>
+                <button id="btn-reset-oobe" class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs">⚠️ รีเซ็ตการตั้งค่าเริ่มต้น (OOBE)</button>
+              </div>
+            </div>
+          </div>`;
+
+        body.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { state.theme = b.dataset.theme; saveState(); applyThemeAndPrefs(); render(); });
+        body.querySelector('#toggle-blur').onclick = () => { state.transparency = !state.transparency; saveState(); applyThemeAndPrefs(); render(); };
+        body.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { state.accent = b.dataset.acc; saveState(); applyThemeAndPrefs(); render(); });
+        body.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { state.wallpaper = WALLPAPERS[Number(b.dataset.wp)].css; saveState(); applyThemeAndPrefs(); showToast('เปลี่ยนพื้นหลังเรียบร้อย!', '🖼️'); });
+        body.querySelector('#save-username').onclick = () => {
+          state.userName = body.querySelector('#set-username').value.trim() || 'PJC Gamer';
+          saveState(); applyThemeAndPrefs(); showToast('อัปเดตชื่อผู้ใช้แล้ว', '👤');
+        };
+        body.querySelector('#btn-restart-pjc').onclick = () => playBootSequence(true);
+        body.querySelector('#btn-reset-oobe').onclick = () => {
+          localStorage.removeItem('pjc_win11_state_v1');
+          location.reload();
+        };
+      };
+      render();
+    }
+
+    /* ---------------- FILE EXPLORER ---------------- */
+    function mountExplorer(body) {
+      body.innerHTML = `
+        <div class="p-4 h-full flex flex-col gap-3">
+          <div class="text-xs opacity-70 pb-2 border-b border-black/10 dark:border-white/10">📁 This PC › Desktop & Documents</div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
+            ${state.folders.map(f => `
+              <div class="p-3 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 flex flex-col items-center gap-1 cursor-pointer">
+                <span class="text-3xl">📁</span>
+                <span class="text-xs text-center">${f}</span>
+              </div>`).join('')}
+            ${state.notes.map((n, i) => `
+              <div data-note="${i}" class="p-3 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 flex flex-col items-center gap-1 cursor-pointer">
+                <span class="text-3xl">📝</span>
+                <span class="text-xs text-center truncate w-full">${n.name}</span>
+              </div>`).join('')}
+          </div>
+        </div>`;
+      body.querySelectorAll('[data-note]').forEach(el => {
+        el.ondblclick = () => openApp('notepad', { note: state.notes[Number(el.dataset.note)] });
+      });
+    }
+
+    /* ---------------- NOTEPAD ---------------- */
+    function mountNotepad(body, note) {
+      const n = note || { name: `บันทึก_${state.notes.length + 1}.txt`, content: '' };
+      body.innerHTML = `
+        <div class="flex flex-col h-full">
+          <div class="px-3 py-1.5 bg-black/5 dark:bg-white/5 border-b border-black/10 dark:border-white/10 flex items-center gap-2">
+            <input id="np-name" type="text" value="${n.name}" class="px-2 py-1 rounded bg-white dark:bg-[#1f1f1f] text-xs border border-black/10 dark:border-white/15 w-48" />
+            <button id="np-save" class="px-3 py-1 rounded bg-blue-600 text-white text-xs">💾 บันทึก</button>
+          </div>
+          <textarea id="np-text" class="flex-1 p-3 bg-transparent text-sm focus:outline-none resize-none" placeholder="พิมพ์ข้อความที่นี่...">${n.content}</textarea>
+        </div>`;
+      body.querySelector('#np-save').onclick = () => {
+        const name = body.querySelector('#np-name').value.trim() || 'note.txt';
+        const content = body.querySelector('#np-text').value;
+        const exist = state.notes.find(x => x.name === name);
+        if (exist) exist.content = content;
+        else state.notes.push({ id: 'n' + Date.now(), name, content });
+        saveState();
+        showToast(`บันทึกไฟล์ ${name} แล้ว`, '💾');
+      };
+    }
+
+    /* ---------------- CALCULATOR ---------------- */
+    function mountCalc(body) {
+      let expr = '0';
+      body.innerHTML = `
+        <div class="p-3 h-full flex flex-col gap-2">
+          <div id="calc-disp" class="h-16 px-3 rounded-xl bg-black/5 dark:bg-white/10 flex items-end justify-end text-2xl font-semibold overflow-hidden">0</div>
+          <div class="grid grid-cols-4 gap-1.5 flex-1">
+            ${['C', '←', '%', '/', '7', '8', '9', '*', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '='].map(k => `
+              <button data-k="${k}" class="${k === '=' ? 'col-span-2 bg-blue-600 text-white' : 'bg-black/5 dark:bg-white/10 hover:bg-black/15'} rounded-lg text-sm font-medium transition">${k}</button>`).join('')}
+          </div>
+        </div>`;
+      const disp = body.querySelector('#calc-disp');
+      body.querySelectorAll('[data-k]').forEach(btn => {
+        btn.onclick = () => {
+          const k = btn.dataset.k;
+          if (k === 'C') expr = '0';
+          else if (k === '←') expr = expr.length > 1 ? expr.slice(0, -1) : '0';
+          else if (k === '=') {
+            try { expr = String(Function('"use strict";return (' + expr + ')')()); } catch { expr = 'Error'; }
+          } else {
+            expr = expr === '0' ? k : expr + k;
+          }
+          disp.textContent = expr;
+        };
+      });
+    }
+
+    /* ---------------- TERMINAL ---------------- */
+    function mountTerminal(body) {
+      body.innerHTML = `
+        <div class="h-full bg-[#0c0c0c] text-[#d4d4d4] font-mono text-xs p-3 flex flex-col">
+          <div id="term-out" class="flex-1 overflow-auto space-y-1 whitespace-pre-wrap">PJC Windows 11 Terminal [Version 24H2]\nพิมพ์ 'help' เพื่อดูคำสั่งที่ใช้ได้ทั้งหมด\n</div>
+          <div class="flex items-center gap-1 pt-2 border-t border-white/10">
+            <span class="text-emerald-400">C:\\Users\\${state.userName}&gt;</span>
+            <input id="term-in" type="text" class="flex-1 bg-transparent focus:outline-none text-white" autofocus />
+          </div>
+        </div>`;
+      const out = body.querySelector('#term-out');
+      const inp = body.querySelector('#term-in');
+      const print = (t) => { out.textContent += t + '\n'; out.scrollTop = out.scrollHeight; };
+      inp.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const cmd = inp.value.trim();
+        inp.value = '';
+        print(`> ${cmd}`);
+        const l = cmd.toLowerCase();
+        if (l === 'help') print('คำสั่ง: help, whoami, ver, dir, date, clear, reboot, mouse');
+        else if (l === 'whoami') print(`${state.pcName}\\${state.userName}`);
+        else if (l === 'ver') print('PJC Windows 11 Simulator v2.0 (Build 26100)');
+        else if (l === 'dir') print('Desktop  Documents  Downloads  เมาส์.com.url  ' + state.notes.map(n => n.name).join('  '));
+        else if (l === 'date') print(new Date().toLocaleString('th-TH'));
+        else if (l === 'clear' || l === 'cls') out.textContent = '';
+        else if (l === 'reboot') playBootSequence(true);
+        else if (l === 'mouse') openBrowserUrl('เมาส์.com');
+        else if (cmd) print(`ไม่รู้จักคำสั่ง '${cmd}' พิมพ์ help เพื่อดูรายการ`);
+      });
+    }
+
+    /* ---------------- TASK MANAGER ---------------- */
+    function mountTaskMgr(body, winObj) {
+      let timer = null;
+      const render = () => {
+        const cpu = Math.floor(12 + Math.random() * 28);
+        const ram = Math.floor(42 + Math.random() * 18);
+        body.innerHTML = `
+          <div class="p-4 space-y-4 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                <div class="opacity-70">CPU Usage</div>
+                <div class="text-2xl font-bold text-blue-500 mt-1">${cpu}%</div>
+              </div>
+              <div class="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                <div class="opacity-70">Memory (RAM)</div>
+                <div class="text-2xl font-bold text-emerald-500 mt-1">${ram}%</div>
+              </div>
+            </div>
+            <div>
+              <div class="font-semibold mb-2">แอปที่กำลังทำงาน (${openWindows.length})</div>
+              <div class="space-y-1.5">
+                ${openWindows.map(w => `
+                  <div class="flex items-center justify-between p-2 rounded-lg bg-black/5 dark:bg-white/5">
+                    <span>${APPS[w.appId].icon} ${APPS[w.appId].title}</span>
+                    <button onclick="closeWindow('${w.id}')" class="px-2 py-0.5 rounded bg-red-500/20 text-red-500 hover:bg-red-500 hover:text-white">End Task</button>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      };
+      render();
+      timer = setInterval(render, 1500);
+      winObj.cleanup = () => clearInterval(timer);
+    }
+
+    /* ---------------- PAINT ---------------- */
+    function mountPaint(body) {
+      body.innerHTML = `
+        <div class="flex flex-col h-full bg-white">
+          <div class="px-3 py-1.5 bg-slate-100 border-b flex items-center gap-2 text-xs text-slate-800">
+            <input id="p-color" type="color" value="#2563eb" class="w-7 h-7 cursor-pointer" />
+            <input id="p-size" type="range" min="2" max="24" value="6" class="w-20" />
+            <button id="p-clear" class="px-3 py-1 rounded bg-slate-200 hover:bg-slate-300">ล้างกระดาน</button>
+          </div>
+          <canvas id="p-canvas" class="flex-1 w-full h-full cursor-crosshair"></canvas>
+        </div>`;
+      const canvas = body.querySelector('#p-canvas');
+      const ctx = canvas.getContext('2d');
+      setTimeout(() => { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; }, 50);
+      let draw = false;
+      canvas.onmousedown = (e) => { draw = true; ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); };
+      canvas.onmousemove = (e) => {
+        if (!draw) return;
+        ctx.strokeStyle = body.querySelector('#p-color').value;
+        ctx.lineWidth = body.querySelector('#p-size').value;
+        ctx.lineCap = 'round';
+        ctx.lineTo(e.offsetX, e.offsetY);
+        ctx.stroke();
+      };
+      window.addEventListener('mouseup', () => draw = false);
+      body.querySelector('#p-clear').onclick = () => ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    /* ---------------- MINI-GAME: SNAKE ---------------- */
+    function mountSnake(body, winObj) {
+      body.innerHTML = `
+        <div class="p-3 h-full flex flex-col items-center justify-center gap-2 bg-slate-900 text-white">
+          <div class="text-xs">คะแนน: <span id="sn-score" class="font-bold text-emerald-400">0</span> (ใช้ปุ่มลูกศร)</div>
+          <canvas id="sn-c" width="320" height="320" class="rounded-lg bg-slate-950 border border-slate-700"></canvas>
+          <button id="sn-restart" class="px-4 py-1 rounded bg-emerald-600 text-xs">เริ่มใหม่</button>
+        </div>`;
+      const c = body.querySelector('#sn-c'), ctx = c.getContext('2d');
+      let snake, food, dir, score, loop;
+      const start = () => {
+        snake = [{ x: 8, y: 8 }]; dir = { x: 1, y: 0 }; score = 0;
+        food = { x: Math.floor(Math.random() * 16), y: Math.floor(Math.random() * 16) };
+        body.querySelector('#sn-score').textContent = score;
+        clearInterval(loop);
+        loop = setInterval(() => {
+          const head = { x: (snake[0].x + dir.x + 16) % 16, y: (snake[0].y + dir.y + 16) % 16 };
+          if (snake.some(s => s.x === head.x && s.y === head.y)) { start(); return; }
+          snake.unshift(head);
+          if (head.x === food.x && head.y === food.y) {
+            score++; body.querySelector('#sn-score').textContent = score;
+            food = { x: Math.floor(Math.random() * 16), y: Math.floor(Math.random() * 16) };
+          } else snake.pop();
+          ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 320, 320);
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(food.x * 20 + 2, food.y * 20 + 2, 16, 16);
+          ctx.fillStyle = '#22c55e';
+          snake.forEach(s => ctx.fillRect(s.x * 20 + 1, s.y * 20 + 1, 18, 18));
+        }, 140);
+      };
+      const onKey = (e) => {
+        if (e.key === 'ArrowUp' && dir.y === 0) dir = { x: 0, y: -1 };
+        if (e.key === 'ArrowDown' && dir.y === 0) dir = { x: 0, y: 1 };
+        if (e.key === 'ArrowLeft' && dir.x === 0) dir = { x: -1, y: 0 };
+        if (e.key === 'ArrowRight' && dir.x === 0) dir = { x: 1, y: 0 };
+      };
+      window.addEventListener('keydown', onKey);
+      body.querySelector('#sn-restart').onclick = start;
+      winObj.cleanup = () => { clearInterval(loop); window.removeEventListener('keydown', onKey); };
+      start();
+    }
+
+    /* ---------------- MINI-GAME: XO ---------------- */
+    function mountXO(body) {
+      let board = Array(9).fill(''), turn = 'X', msg = 'ตาของคุณ (X)';
+      const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const check = () => wins.some(([a,b,c]) => board[a] && board[a] === board[b] && board[a] === board[c]);
+      const render = () => {
+        body.innerHTML = `
+          <div class="p-4 h-full flex flex-col items-center justify-center gap-3">
+            <div class="text-sm font-semibold">${msg}</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${board.map((v, i) => `<button data-i="${i}" class="w-20 h-20 rounded-xl bg-black/10 dark:bg-white/10 text-3xl font-bold hover:bg-blue-500/20">${v}</button>`).join('')}
+            </div>
+            <button id="xo-reset" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs">เล่นใหม่</button>
+          </div>`;
+        body.querySelectorAll('[data-i]').forEach(btn => {
+          btn.onclick = () => {
+            const i = Number(btn.dataset.i);
+            if (board[i] || check()) return;
+            board[i] = turn;
+            if (check()) msg = `ผู้ชนะคือ ${turn}! 🎉`;
+            else if (board.every(Boolean)) msg = 'เสมอ!';
+            else { turn = turn === 'X' ? 'O' : 'X'; msg = `ตาของ ${turn}`; }
+            render();
+          };
+        });
+        body.querySelector('#xo-reset').onclick = () => { board = Array(9).fill(''); turn = 'X'; msg = 'ตาของคุณ (X)'; render(); };
+      };
+      render();
+    }
+
+    /* ---------------- MINI-GAME: AIM TRAINER ---------------- */
+    function mountAim(body, winObj) {
+      let score = 0;
+      body.innerHTML = `
+        <div class="p-3 h-full flex flex-col gap-2 bg-slate-900 text-white">
+          <div class="text-xs flex justify-between">
+            <span>คลิกเป้าให้ไว! คะแนน: <b id="aim-s" class="text-sky-400">0</b></span>
+            <button id="aim-r" class="px-2 py-0.5 rounded bg-white/10">รีเซ็ต</button>
+          </div>
+          <div id="aim-area" class="flex-1 relative rounded-xl bg-slate-950 border border-slate-700 overflow-hidden"></div>
+        </div>`;
+      const area = body.querySelector('#aim-area');
+      const spawn = () => {
+        area.innerHTML = '';
+        const t = document.createElement('button');
+        t.className = 'w-11 h-11 rounded-full bg-red-500 border-4 border-white absolute shadow-lg hover:scale-110 transition';
+        t.style.left = Math.random() * Math.max(20, area.clientWidth - 52) + 'px';
+        t.style.top = Math.random() * Math.max(20, area.clientHeight - 52) + 'px';
+        t.onclick = () => { playSound('click'); score++; body.querySelector('#aim-s').textContent = score; spawn(); };
+        area.appendChild(t);
+      };
+      body.querySelector('#aim-r').onclick = () => { score = 0; body.querySelector('#aim-s').textContent = 0; spawn(); };
+      setTimeout(spawn, 60);
+    }
+
+    /* ---------------- MINI-GAME: GUESS NUMBER ---------------- */
+    function mountGuess(body) {
+      let ans = Math.floor(Math.random() * 100) + 1;
+      body.innerHTML = `
+        <div class="p-5 h-full flex flex-col items-center justify-center gap-3 text-center">
+          <div class="text-base font-bold">ทายตัวเลข 1 - 100</div>
+          <input id="g-in" type="number" class="w-32 px-3 py-2 rounded-lg border text-center bg-transparent" placeholder="?" />
+          <button id="g-btn" class="px-5 py-1.5 rounded-lg bg-blue-600 text-white text-xs">ทาย!</button>
+          <div id="g-msg" class="text-xs opacity-80">ลองพิมพ์ตัวเลขแล้วกดทายเลย</div>
+        </div>`;
+      body.querySelector('#g-btn').onclick = () => {
+        const v = Number(body.querySelector('#g-in').value);
+        const m = body.querySelector('#g-msg');
+        if (!v) return;
+        if (v === ans) { m.textContent = `ถูกต้อง! คำตอบคือ ${ans} 🎉 (สุ่มใหม่แล้ว)`; ans = Math.floor(Math.random() * 100) + 1; }
+        else m.textContent = v < ans ? 'น้อยไปนะ ลองสูงขึ้นอีก!' : 'มากไปนะ ลองลดลงอีก!';
+      };
+    }
+
+    /* ============================================================
+       7. GLOBAL INTERACTIONS (START, POWER, CONTEXT MENU)
+    ============================================================ */
+    function toggleStartMenu(force) {
+      const m = document.getElementById('start-menu');
+      const show = typeof force === 'boolean' ? force : m.classList.contains('hidden');
+      m.classList.toggle('hidden', !show);
+      document.getElementById('power-menu').classList.add('hidden');
+    }
+    document.getElementById('start-btn').onclick = (e) => { e.stopPropagation(); playSound('click'); toggleStartMenu(); };
+    document.getElementById('power-btn').onclick = (e) => { e.stopPropagation(); document.getElementById('power-menu').classList.toggle('hidden'); };
+    document.querySelectorAll('[data-power]').forEach(btn => {
+      btn.onclick = () => {
+        toggleStartMenu(false);
+        const act = btn.dataset.power;
+        if (act === 'sleep') document.getElementById('lock-screen').classList.remove('hidden');
+        else if (act === 'restart') playBootSequence(true);
+        else if (act === 'shutdown') document.getElementById('shutdown-overlay').classList.remove('hidden');
+      };
+    });
+    document.getElementById('power-on-btn').onclick = () => {
+      document.getElementById('shutdown-overlay').classList.add('hidden');
+      playBootSequence(false);
+    };
+    document.getElementById('sound-toggle-btn').onclick = () => {
+      state.soundEnabled = !state.soundEnabled; saveState(); applyThemeAndPrefs();
+    };
+
+    // Context Menu on Desktop
+    const ctxMenu = document.getElementById('context-menu');
+    document.getElementById('desktop').addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.os-window') || e.target.closest('#taskbar')) return;
+      e.preventDefault();
+      ctxMenu.style.left = Math.min(window.innerWidth - 230, e.clientX) + 'px';
+      ctxMenu.style.top = Math.min(window.innerHeight - 200, e.clientY) + 'px';
+      ctxMenu.classList.remove('hidden');
+    });
+    ctxMenu.querySelectorAll('[data-ctx]').forEach(btn => {
+      btn.onclick = () => {
+        const a = btn.dataset.ctx;
+        ctxMenu.classList.add('hidden');
+        if (a === 'refresh') { renderDesktopIcons(); showToast('รีเฟรชหน้าจอแล้ว', '🔄'); }
+        else if (a === 'new-folder') { state.folders.push('โฟลเดอร์ใหม่ ' + (state.folders.length + 1)); saveState(); renderDesktopIcons(); }
+        else if (a === 'wallpaper' || a === 'settings') openApp('settings');
+        else if (a === 'cursor') openBrowserUrl('เมาส์.com');
+      };
+    });
+
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('#start-menu') && !e.target.closest('#start-btn')) toggleStartMenu(false);
+      if (!e.target.closest('#context-menu')) ctxMenu.classList.add('hidden');
+    });
+
+    /* ============================================================
+       8. INITIALIZE
+    ============================================================ */
+    applyThemeAndPrefs();
+    renderDesktopIcons();
+    renderTaskbar();
+    renderStartMenu();
+    initOOBE();
+
+    if (!state.setupDone) {
+      document.getElementById('oobe-screen').classList.remove('hidden');
+    } else {
+      playBootSequence(false);
+    }
+  </script>
+</body>
+</html>
